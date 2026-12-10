@@ -11,6 +11,7 @@ from pathlib import Path
 import pandas as pd
 
 from src.analysis import compare_eras, historical_seed_performance
+from src.brackets import bracket_tables
 from src.constants import STUDY_END_YEAR
 from src.data import grand_slam_matches, load
 from src.models import elo, train_and_evaluate_models
@@ -63,6 +64,7 @@ def run_analysis(root, include_incomplete=False, export_tables=None):
                 "match_predictions": pd.concat(predictions, ignore_index=True),
                 "historical_advancement": pd.DataFrame(history_records),
                 "simulation_probabilities": pd.concat(probabilities, ignore_index=True),
+                **bracket_tables(games, betas),
             }
             for name, table in tables.items():
                 table.insert(0, "tour", tour)

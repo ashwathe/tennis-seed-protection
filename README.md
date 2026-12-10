@@ -16,10 +16,11 @@ Download and extract the [data archive](https://github.com/Aneeshers/tennis-sack
 or clone it alongside the repository. Keep the annual main-tour singles CSV files
 for both tours: Elo ratings use historical matches.
 
-Use a Python environment with NumPy, pandas, and SciPy installed:
+Use a Python environment with the analysis and dashboard dependencies installed.
+The pinned versions below were verified with Python 3.13:
 
 ```bash
-python -m pip install numpy pandas scipy
+python -m pip install -r requirements.txt
 ```
 
 ## Run
@@ -44,7 +45,7 @@ python run_analysis.py ../tennis-sackmann-archive-main --output outputs/comparis
 ```
 
 An explicit relative `--output` path is relative to your current working directory.
-Use `run_analysis.py` as the single command-line entry point.
+Use `run_analysis.py` as the entry point for the complete analysis.
 
 ## Code layout
 
@@ -54,8 +55,12 @@ Use `run_analysis.py` as the single command-line entry point.
 - `src/simulation.py`: draw generation and tournament probability calculations.
 - `src/analysis.py`: historical summaries and era comparisons.
 - `src/constants.py`: shared group and round labels.
+- `src/plots.py`: shared chart functions, compact tables, and PNG exports.
+- `src/brackets.py`: recorded bracket paths, explorer inputs, and sampled tournament outcomes.
+- `app.py`: Streamlit dashboard reading the saved exports.
 - `outputs/results.json`: saved numerical results.
-- `outputs/*.csv`: detailed tables for plots and a future dashboard (see below).
+- `outputs/*.csv`: detailed tables shared by the figures and dashboard (see below).
+- `figures/`: generated report figures in PNG and PDF formats.
 - `report.pdf`: existing report; this command does not regenerate its figures or PDF.
 
 ## Data and modeling policies
@@ -117,7 +122,7 @@ The normal run command above writes these results to `outputs/results.json`.
 
 ## Detailed CSV exports
 
-The normal run also writes four tables, combining ATP and WTA with a `tour`
+The normal run also writes six tables, combining ATP and WTA with a `tour`
 column. They come from the same computations as `results.json`:
 
 | File | One row represents | Key fields |
@@ -126,6 +131,8 @@ column. They come from the same computations as `results.json`:
 | `match_predictions.csv` | One held-out match per model | Tournament, year, surface, player A/B IDs and names, A's predicted probability and actual outcome |
 | `historical_advancement.csv` | One player per tournament since 2002 | Actual seed label/group and furthest stage reached |
 | `simulation_probabilities.csv` | One player per tournament, model, and draw format | Entrant ranking/group and probabilities of reaching each round and winning |
+| `actual_bracket_matches.csv` | One recorded match in a 2019–2025 event | Round, opponent/winner IDs and names, actual seeds, and score |
+| `bracket_strengths.csv` | One entrant per event and simulation model | Entrant rank and unrounded fitted log-strength for individual bracket examples |
 
 All exported probabilities use a **0–1 scale**. The JSON's simulation summaries
 use percentages (0–100), and the CSV's `accuracy_percent` uses 0–100. Historical
@@ -152,3 +159,93 @@ into `outputs/comparison_tables/`, keeping the canonical CSVs intact. A file nam
 after the full run, and the report/PDF is not regenerated.
 
 Data: Jeff Sackmann, CC BY-NC-SA 4.0.
+
+## Streamlit dashboard
+
+From the code repository:
+
+```bash
+python -m streamlit run app.py
+```
+
+Open the Local URL printed in the terminal (normally http://localhost:8501).
+The green-themed app is intended for classmates with limited tennis knowledge.
+Its three sections tell one story:
+
+1. **Tournament results:** observed advancement by actual seed group.
+2. **How seeding changes the odds:** title/third-round effects and a compact table
+   comparing all three formats. Expandable supporting tables retain the draft's
+   model evaluation, predicted-versus-observed win rates, and historical rule-change
+   comparison; there is no separate methods page.
+3. **Explore a tournament:** tour, year, and Grand Slam filters; recorded or simulated
+   final-16 bracket; and an optional player probability comparison.
+
+Year and tournament filters apply to the current chart/table. The historical
+rule-change comparison explicitly retains its fixed study-wide periods. Empty
+selections show an explanation. Wimbledon 2020 is not offered in the explorer.
+
+The dashboard reads saved outputs. It does not require the raw archive once the
+explorer inputs have been prepared. A new full analysis run writes all six CSVs.
+To add explorer inputs to an existing verified analysis without recomputing the
+thousands of draw averages:
+
+```bash
+python -m src.brackets ../tennis-sackmann-archive-main
+```
+
+This rebuilds pre-tournament ratings and fits, verifies their training/test counts,
+model metrics, coefficients at saved precision, and calibration against
+`outputs/results.json`, then writes only the two explorer CSVs. It does not replace
+canonical JSON or the original four CSVs. If the checks fail, run the complete
+analysis so all outputs use the same inputs and policies.
+
+Recorded brackets follow player-ID connections between rounds, without relying
+on match-number ordering. They preserve recorded scores, walkovers, retirements,
+and defaults. Match paths are faithful, but top-to-bottom branch order can differ
+from the official draw sheet. The view shows the final 16, not the complete draw.
+
+A simulated example samples the **entire 128-player event**, with winners sampled
+from the same logistic match probabilities as the main simulation. It then displays
+its final 16. Each format uses the rulebook placement code already used by the
+analysis. “Generate another example” changes a reproducible random seed, tracked
+separately for each event/model/format. These are individual possible outcomes;
+they are not brackets stored by the original averaged simulation. Match percentages
+are pre-match winner probabilities, not invented set scores.
+
+Historical charts use **actual seeds**; simulations use ranking positions among
+entrants. Probability tables give equal weight to each event. Effect intervals
+resample events 5,000 times, matching the analysis; they omit uncertainty in model
+strengths, and a single selected event has no interval. Rank-only simulation is
+available as a sensitivity check. Model checks evaluate held-out matches and do
+not refit models when filters change.
+
+## Report figures and tables
+
+```bash
+python -m src.plots
+```
+
+This updates PNG files (220 dpi) in `figures/`, using the same chart/table functions
+as the app. There are no PDF figure exports. Each app chart has a direct Download
+PNG button. Shared source links appear in the sidebar; relevant interpretation
+notes stay beside their charts. `--output-dir PATH` changes the figure destination.
+Old PDF figures and superseded model/calibration charts have been removed;
+`report.pdf` itself remains unchanged.
+
+| PNG stem | Content |
+| --- | --- |
+| `historical_advancement` | Compact actual seed-group advancement panels, 2002–2025 |
+| `title_draw_benefit` | Full-model title probability: 32 seeds minus no protection |
+| `third_round_draw_benefit` | Full-model third-round probability: 32 seeds minus 16 seeds |
+| `title_probabilities` | Table of title probabilities under all formats |
+| `third_round_probabilities` | Table of third-round probabilities under all formats |
+| `model_performance` | Compact table of held-out model metrics |
+| `predicted_vs_observed` | Full-model favorite win rates and match counts |
+| `historical_check` | Historical rule-change comparison for entrants ranked 17–32 |
+| `actual_bracket_example` | Recorded final 16, ATP 2025 US Open |
+| `simulated_bracket_example` | One full-model 32-seed example, same tournament, seed 1 |
+
+The first eight exports cover both tours and all four Slams; simulation and model
+checks use 2019–2025. The historical check labels its different periods explicitly.
+Bracket examples are exported when both explorer CSVs are available. Report text,
+figures, and conclusions still need to be updated in the shared report document.
