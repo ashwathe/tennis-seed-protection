@@ -44,8 +44,7 @@ python run_analysis.py ../tennis-sackmann-archive-main --output outputs/comparis
 ```
 
 An explicit relative `--output` path is relative to your current working directory.
-The original `seed_protection_analysis.py` command still works and accepts the same
-arguments, including `--output`.
+Use `run_analysis.py` as the single command-line entry point.
 
 ## Code layout
 
@@ -56,6 +55,7 @@ arguments, including `--output`.
 - `src/analysis.py`: historical summaries and era comparisons.
 - `src/constants.py`: shared group and round labels.
 - `outputs/results.json`: saved numerical results.
+- `outputs/*.csv`: detailed tables for plots and a future dashboard (see below).
 - `report.pdf`: existing report; this command does not regenerate its figures or PDF.
 
 ## Data and modeling policies
@@ -114,5 +114,41 @@ uses 10,000 sampled brackets per event and format; the rank-only model uses 2,00
 Advancement probabilities are calculated exactly within each sampled bracket and
 then averaged. A fixed random seed makes runs reproducible in the same environment.
 The normal run command above writes these results to `outputs/results.json`.
+
+## Detailed CSV exports
+
+The normal run also writes four tables, combining ATP and WTA with a `tour`
+column. They come from the same computations as `results.json`:
+
+| File | One row represents | Key fields |
+| --- | --- | --- |
+| `model_metrics.csv` | One evaluated model per tour | Model, training/test counts, accuracy (%), log loss, Brier score |
+| `match_predictions.csv` | One held-out match per model | Tournament, year, surface, player A/B IDs and names, A's predicted probability and actual outcome |
+| `historical_advancement.csv` | One player per tournament since 2002 | Actual seed label/group and furthest stage reached |
+| `simulation_probabilities.csv` | One player per tournament, model, and draw format | Entrant ranking/group and probabilities of reaching each round and winning |
+
+All exported probabilities use a **0–1 scale**. The JSON's simulation summaries
+use percentages (0–100), and the CSV's `accuracy_percent` uses 0–100. Historical
+`stage_index` runs from 0 (`R128`, first-round exit) to 7 (`W`, champion);
+advancement includes walkovers and retirements. Missing seeds remain blank.
+Replacement labels and unresolved seed inconsistencies follow the documented
+historical summary policy, rather than introducing new corrections.
+
+`match_predictions.csv` includes held-out matches only, after the selected
+outcome exclusions. Player A/B follows the fixed random orientation used in
+model evaluation, so A is not always the winner. `player_a_won` is 0 or 1.
+`tournament_date` is the source tournament date, not the individual match date.
+
+Simulation `entrant_rank` is a player's position among that event's 128 entrants
+ordered by world ranking, using the existing missing-rank fallback. It is not
+the player's world ranking or actual historical seed. `draw_format` is `32`,
+`16`, or `none`; `reach_f` means reaching the final, while `win_title` means
+winning it. Probabilities average across sampled draws; the tables do not store
+individual sampled brackets. Event-bootstrap intervals remain in `results.json`.
+
+For custom JSON names such as `--output outputs/comparison.json`, the CSVs go
+into `outputs/comparison_tables/`, keeping the canonical CSVs intact. A file named
+`results.json` writes the CSVs directly beside that JSON file. Outputs are saved
+after the full run, and the report/PDF is not regenerated.
 
 Data: Jeff Sackmann, CC BY-NC-SA 4.0.

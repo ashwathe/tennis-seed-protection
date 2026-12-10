@@ -1,0 +1,7 @@
+tour,model,n_train,n_test,accuracy_percent,log_loss,brier_score
+atp,Rank only,8241,3303,69.9,0.5596,0.1906
+atp,Rank + Elo,8241,3303,71.1,0.5488,0.1859
+atp,Rank + Elo + surface Elo,8241,3303,71.4,0.5413,0.1835
+wta,Rank only,8510,3362,68.0,0.6001,0.2054
+wta,Rank + Elo,8510,3362,69.4,0.579,0.1977
+wta,Rank + Elo + surface Elo,8510,3362,69.8,0.5765,0.1968

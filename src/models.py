@@ -1,6 +1,7 @@
 """Pre-tournament Elo ratings and the original logistic probability models."""
 
 import numpy as np
+import pandas as pd
 from scipy.optimize import minimize
 
 
@@ -54,7 +55,7 @@ def fit(X, y):
     return minimize(f, np.zeros(X.shape[1]), jac=True, method="BFGS").x
 
 
-def train_and_evaluate_models(g, include_incomplete=False):
+def train_and_evaluate_models(g, include_incomplete=False, prediction_tables=None):
     """Fit through 2018 and evaluate on later matches; return results and coefficients."""
     o = {}
     m = g[eligible_matches(g, include_incomplete) & (g.year >= 2002)].copy()
@@ -89,6 +90,36 @@ def train_and_evaluate_models(g, include_incomplete=False):
             "acc": round(float(100 * np.mean((p > 0.5) == y[te])), 1),
             "beta": [round(float(v), 3) for v in b],
         }
+        if prediction_tables is not None:
+            matches = m.loc[te]
+            swapped = flip[te]
+            prediction_tables.append(
+                pd.DataFrame(
+                    {
+                        "tournament_id": matches.tourney_id.to_numpy(),
+                        "tournament": matches.slam.to_numpy(),
+                        "tournament_date": matches.tourney_date.to_numpy(),
+                        "year": matches.year.to_numpy(),
+                        "surface": matches.surface.to_numpy(),
+                        "match_num": matches.match_num.to_numpy(),
+                        "model": name,
+                        "player_a_id": np.where(
+                            swapped, matches.loser_id, matches.winner_id
+                        ),
+                        "player_a_name": np.where(
+                            swapped, matches.loser_name, matches.winner_name
+                        ),
+                        "player_b_id": np.where(
+                            swapped, matches.winner_id, matches.loser_id
+                        ),
+                        "player_b_name": np.where(
+                            swapped, matches.winner_name, matches.loser_name
+                        ),
+                        "player_a_win_probability": p,
+                        "player_a_won": y[te].astype(int),
+                    }
+                )
+            )
         if len(c) == 3:
             fav = np.maximum(p, 1 - p)
             hit = np.where(p > 0.5, y[te], 1 - y[te])

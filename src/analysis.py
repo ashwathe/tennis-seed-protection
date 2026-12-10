@@ -16,7 +16,7 @@ def grp(s):
     )
 
 
-def historical_seed_performance(g):
+def historical_seed_performance(g, records=None):
     """Summarize advancement using the original actual-seed grouping."""
     o = {}
     rows = []
@@ -34,6 +34,35 @@ def historical_seed_performance(g):
                     p[0] = sd
                 p[1] = max(p[1], reach)
         rows += [(y, s, grp(sd), rc) for sd, rc in pl.values()]
+        if records is not None:
+            names = dict(zip(e.winner_id, e.winner_name))
+            names.update(zip(e.loser_id, e.loser_name))
+            event = e.iloc[0]
+            for pid, (seed, reach) in pl.items():
+                records.append(
+                    {
+                        "tournament_id": event.tourney_id,
+                        "tournament": s,
+                        "tournament_date": int(event.tourney_date),
+                        "year": int(y),
+                        "surface": event.surface,
+                        "player_id": pid,
+                        "player_name": names[pid],
+                        "seed": seed,
+                        "seed_group": HIST_GROUPS[grp(seed)],
+                        "stage_index": reach,
+                        "stage_reached": [
+                            "R128",
+                            "R64",
+                            "R32",
+                            "R16",
+                            "QF",
+                            "SF",
+                            "F",
+                            "W",
+                        ][reach],
+                    }
+                )
     h = pd.DataFrame(rows, columns=["y", "s", "g", "reach"])
     o["n_events"] = int(h.groupby(["y", "s"]).ngroups)
     o["hist"] = {

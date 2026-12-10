@@ -1,6 +1,7 @@
 """Rulebook draw placement, exact bracket probabilities, and bootstrap summaries."""
 
 import numpy as np
+import pandas as pd
 
 from .constants import GROUPS, SEED_POSITIONS_128
 
@@ -51,7 +52,7 @@ def solve(P, br):
     return np.stack(res, 1)
 
 
-def run_simulations(g, betas, tour):
+def run_simulations(g, betas, tour, probability_tables=None):
     """Compare seeded and unseeded draws with the original seeds and trial counts."""
     o = {}
     for name in ("Rank + Elo + surface Elo", "Rank only"):
@@ -86,6 +87,41 @@ def run_simulations(g, betas, tour):
                 acc /= M
                 assert abs(acc[7].sum() - 1) < 1e-9
                 res[fmt] = acc[:, order]  # by ranking position
+                if probability_tables is not None:
+                    names = dict(zip(e.winner_id, e.winner_name))
+                    names.update(zip(e.loser_id, e.loser_name))
+                    ids = np.asarray(list(pl))[order]
+                    event = e.iloc[0]
+                    table = pd.DataFrame(
+                        {
+                            "tournament_id": event.tourney_id,
+                            "tournament": s,
+                            "tournament_date": int(event.tourney_date),
+                            "year": int(yr),
+                            "surface": event.surface,
+                            "player_id": ids,
+                            "player_name": [names[pid] for pid in ids],
+                            "entrant_rank": np.arange(1, 129),
+                            "ranking_group": np.repeat(GROUPS, [2, 2, 4, 8, 16, 96]),
+                            "model": name,
+                            "draw_format": fmt,
+                            "sampled_brackets": M,
+                        }
+                    )
+                    for lv, column in enumerate(
+                        [
+                            "reach_r64",
+                            "reach_r32",
+                            "reach_r16",
+                            "reach_qf",
+                            "reach_sf",
+                            "reach_f",
+                            "win_title",
+                        ],
+                        start=1,
+                    ):
+                        table[column] = acc[lv, order]
+                    probability_tables.append(table)
             ev.append(res)
         key = "sim" if len(c) == 3 else "sim_rankonly"
         S = {
