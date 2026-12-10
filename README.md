@@ -58,8 +58,4 @@ arguments, including `--output`.
 - `outputs/results.json`: saved numerical results.
 - `report.pdf`: existing report; this command does not regenerate its figures or PDF.
 
-The refactored analysis was verified using Python 3.13.5, NumPy 2.1.3,
-pandas 2.2.3, and SciPy 1.15.3. The original and refactored full runs produced
-byte-for-byte identical results before the output-location change.
-
 Data: Jeff Sackmann, CC BY-NC-SA 4.0.
