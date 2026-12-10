@@ -49,15 +49,16 @@ A full run takes about 5–6 minutes in our tested environment. It replaces
 `outputs/results.json` and the six CSV exports. The raw data stays unchanged.
 Adjust the archive path if needed.
 
-## Update report figures
+## Report figures
 
 ```bash
 python -m src.plots
 ```
 
 This reads the saved results and replaces the PNG charts and tables in `figures/`.
-The app and report exports share the same plotting code. The existing `report.pdf`
-is an earlier draft and still needs updating.
+The app and report exports share the same plotting code. The report is maintained
+separately from the code, so edits to its text or layout do not require changes
+to this repository.
 
 ## Project layout
 
