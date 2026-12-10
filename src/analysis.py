@@ -3,10 +3,12 @@
 import numpy as np
 import pandas as pd
 
-from .constants import GROUPS, RO
+from .constants import HIST_GROUPS, RO, STUDY_END_YEAR
 
 
 def grp(s):
+    if pd.isna(s):
+        return 6
     return (
         0
         if s <= 2
@@ -27,7 +29,7 @@ def historical_seed_performance(g):
             ):
                 sd = pd.to_numeric(seed, errors="coerce")
                 reach = RO[r.round] + won
-                p = pl.setdefault(pid, [99, 0])
+                p = pl.setdefault(pid, [np.nan, 0])
                 if sd == sd:
                     p[0] = sd
                 p[1] = max(p[1], reach)
@@ -35,7 +37,7 @@ def historical_seed_performance(g):
     h = pd.DataFrame(rows, columns=["y", "s", "g", "reach"])
     o["n_events"] = int(h.groupby(["y", "s"]).ngroups)
     o["hist"] = {
-        GROUPS[k]: {
+        HIST_GROUPS[k]: {
             "n": len(x),
             **{
                 nm: round(100 * (x.reach >= lv).mean(), 2)
@@ -74,4 +76,7 @@ def compare_eras(g):
             v += [rc[p] >= 2 for p in order[16:32]]
         return {"n": len(v), "R32": round(100 * float(np.mean(v)), 1)}
 
-    return {"1990-2000": era(1990, 2000), "2002-2026": era(2002, 2026)}
+    return {
+        "1990-2000": era(1990, 2000),
+        f"2002-{STUDY_END_YEAR}": era(2002, STUDY_END_YEAR),
+    }

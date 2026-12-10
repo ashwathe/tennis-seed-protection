@@ -4,11 +4,21 @@ import numpy as np
 from scipy.optimize import minimize
 
 
-def elo(d):
+def eligible_matches(d, include_incomplete=False):
+    """Select playing-strength observations without deleting advancement records."""
+    scores = d.score.fillna("").astype(str).str.upper()
+    valid = d.winner_id.ne(d.loser_id) & ~scores.str.contains("W/O", regex=False)
+    if not include_incomplete:
+        valid &= ~scores.str.contains(r"\b(?:RET|DEF)\b", regex=True)
+    return valid
+
+
+def elo(d, include_incomplete=False):
     """pre-tournament overall and surface Elo, K = 250/(n+5)^0.4"""
     R, S, n, ns = {}, {}, {}, {}
     out = np.zeros((len(d), 4))
     cols = d[["winner_id", "loser_id", "surface", "score"]].to_numpy(object)
+    valid = eligible_matches(d, include_incomplete).to_numpy()
     for _, idx in d.groupby(["tourney_date", "tourney_id"], sort=True).indices.items():
         for i in idx:
             w, l, s, _sc = cols[i]
@@ -20,9 +30,12 @@ def elo(d):
             ]
         for i in idx:
             w, l, s, sc = cols[i]
-            if "W/O" in str(sc):
+            if not valid[i]:
                 continue
-            for D, N, a, b in ((R, n, w, l), (S, ns, (w, s), (l, s))):
+            updates = [(R, n, w, l)]
+            if s in ("Hard", "Clay", "Grass", "Carpet"):
+                updates.append((S, ns, (w, s), (l, s)))
+            for D, N, a, b in updates:
                 ra, rb = D.get(a, 1500), D.get(b, 1500)
                 e = 1 / (1 + 10 ** ((rb - ra) / 400))
                 D[a] = ra + 250 / (N.get(a, 0) + 5) ** 0.4 * (1 - e)
@@ -41,10 +54,10 @@ def fit(X, y):
     return minimize(f, np.zeros(X.shape[1]), jac=True, method="BFGS").x
 
 
-def train_and_evaluate_models(g):
+def train_and_evaluate_models(g, include_incomplete=False):
     """Fit through 2018 and evaluate on later matches; return results and coefficients."""
     o = {}
-    m = g[~g.score.astype(str).str.contains("W/O") & (g.year >= 2002)].copy()
+    m = g[eligible_matches(g, include_incomplete) & (g.year >= 2002)].copy()
     rng = np.random.default_rng(7)
     flip = rng.random(len(m)) < 0.5
     sg = np.where(flip, -1, 1)

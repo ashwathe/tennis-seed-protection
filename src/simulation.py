@@ -1,15 +1,17 @@
-"""Original draw construction, exact bracket probabilities, and bootstrap summaries.
-
-The simplified draw placement is intentionally unchanged in this refactor.
-"""
+"""Rulebook draw placement, exact bracket probabilities, and bootstrap summaries."""
 
 import numpy as np
 
-from .constants import GROUPS
+from .constants import GROUPS, SEED_POSITIONS_128
 
 
 def draws(order, fmt, M, rng):
-    """order: player indices sorted by ranking. returns M x 128 bracket"""
+    """Return M draws using the rulebook's 128-player seed-position table.
+
+    ``order`` contains player indices sorted by pre-tournament world ranking.
+    These are hypothetical draws for a fixed entrant field, not reconstructions
+    of historical withdrawals, replacement positions, or Wimbledon seed formulas.
+    """
     out = np.empty((M, 128), int)
     nseed = {"none": 0, "16": 16, "32": 32}[fmt]
     for m in range(M):
@@ -17,16 +19,12 @@ def draws(order, fmt, M, rng):
         if nseed:
             br[0] = order[0]
             br[127] = order[1]
-            for lo, hi, size in ((2, 4, 32), (4, 8, 16), (8, 16, 8), (16, 32, 4)):
-                if lo >= nseed:
+            for (first, last), positions in SEED_POSITIONS_128.items():
+                if first > nseed:
                     break
-                # one open section of this size each; keep the end nearest the section edge
-                starts = [
-                    k for k in range(0, 128, size) if (br[k : k + size] < 0).all()
-                ]
-                assert len(starts) == hi - lo
-                for p, k in zip(order[lo:hi], rng.permutation(starts)):
-                    br[k] = p
+                # Convert the source's one-based lines only at array assignment.
+                slots = np.asarray(positions) - 1
+                br[slots] = rng.permutation(order[first - 1 : last])
         free = np.where(br < 0)[0]
         br[free] = rng.permutation(order[nseed:])
         out[m] = br
