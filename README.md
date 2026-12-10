@@ -57,8 +57,7 @@ python -m src.plots
 
 This reads the saved results and replaces the PNG charts and tables in `figures/`.
 The app and report exports share the same plotting code. The report is maintained
-separately from the code, so edits to its text or layout do not require changes
-to this repository.
+separately from the code.
 
 ## Project layout
 
